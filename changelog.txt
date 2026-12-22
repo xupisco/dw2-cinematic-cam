@@ -1,0 +1,9 @@
+Cinematic Cam - changelog
+
+Unreleased
+- First version. Ctrl+Alt+C films the selected ship, base or planet: a slow
+  orbit, a still camera or a ship flying past, with a different movement
+  each time.
+- Left and Right go through the places of interest, Up changes the angle,
+  the mouse wheel the distance.
+- Down makes the scenes change by themselves; a new battle comes first.

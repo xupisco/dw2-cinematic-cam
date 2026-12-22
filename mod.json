@@ -1,0 +1,12 @@
+{
+  "name": "DW2CinematicCam",
+  "mainModule": "DW2CinematicCam.dll",
+  "mainClass": "DW2CinematicCam.Mod",
+  "dependencies": [],
+  "displayName": "Cinematic Cam",
+  "descriptionFile": "description.bbcode",
+  "shortDescription": "A camera that films your game: slow orbits, still shots and ships flying past. It can go to battles and busy places by itself. Ctrl+Alt+C starts it.",
+  "previewImage": "preview.jpg",
+  "version": "0.0.1",
+  "bundles": []
+}

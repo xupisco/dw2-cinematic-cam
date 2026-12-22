@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Workshop preview image, square, in the style of the other mods' previews. Render with tools\build-thumbnail.ps1
+     (720x720 CSS at 2x = 1440x1440). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cinematic Cam preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 720px; height: 720px; overflow: hidden; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #f2ece6; position: relative;
+    background:
+      radial-gradient(560px 420px at 82% 62%, rgba(255, 122, 48, .20), transparent 70%),
+      radial-gradient(520px 340px at 8% 96%, rgba(20, 110, 130, .28), transparent 70%),
+      radial-gradient(900px 500px at 40% 30%, #14110f 0%, #080706 70%),
+      #050404; }
+  .stars { position: absolute; inset: 0; }
+  .stars i { position: absolute; border-radius: 50%; background: #fff; }
+  .scene { position: absolute; inset: 0; }
+  .title { position: absolute; left: 48px; top: 44px; z-index: 2; }
+  .kicker { font-size: 15px; letter-spacing: 5px; color: #b5a89c; font-weight: 600; }
+  h1 { font-size: 84px; line-height: .98; font-weight: 700; letter-spacing: 3px; margin-top: 14px;
+    background: linear-gradient(95deg, #fff3e2 0%, #ffc27a 35%, #ff8a4c 70%, #ff6f61 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { font-size: 21px; line-height: 1.38; color: #d3c8be; margin-top: 18px; letter-spacing: .4px; }
+  .sub b { color: #fff; font-weight: 600; }
+  .keys { position: absolute; left: 48px; bottom: 50px; z-index: 2; font-size: 17px; color: #c9bdb2; display: grid;
+    grid-template-columns: auto auto; gap: 11px 14px; align-items: center; justify-content: start; }
+  kbd { display: inline-block; font: 600 15px "Segoe UI", sans-serif; color: #fff; background: #211d1a; border: 1px solid #5a4d43;
+    border-radius: 4px; padding: 3px 10px 4px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+
+<svg class="scene" viewBox="0 0 720 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="planet" cx="30%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#ffd9a8"/><stop offset=".35" stop-color="#d9824a"/>
+      <stop offset=".7" stop-color="#6d3322"/><stop offset="1" stop-color="#1c0c0a"/>
+    </radialGradient>
+    <radialGradient id="air" cx="50%" cy="50%" r="50%">
+      <stop offset=".80" stop-color="#ff9a55" stop-opacity=".42"/><stop offset="1" stop-color="#ff9a55" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="path" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffcf9a" stop-opacity=".15"/><stop offset=".45" stop-color="#ffcf9a"/>
+      <stop offset="1" stop-color="#ff8a4c" stop-opacity=".25"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8fe8ff" stop-opacity="0"/><stop offset="1" stop-color="#8fe8ff" stop-opacity=".9"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="505" cy="478" r="112"/></clipPath>
+    <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze"><feGaussianBlur stdDeviation="3.2"/></filter>
+  </defs>
+
+  <!-- the far half of the camera's way, behind the planet -->
+  <g transform="rotate(-14 505 478)">
+    <path d="M315 478 A190 58 0 0 1 695 478" fill="none" stroke="#ffcf9a" stroke-opacity=".35" stroke-width="1.6" stroke-dasharray="3 7"/>
+  </g>
+  <circle cx="505" cy="478" r="140" fill="url(#air)"/>
+  <circle cx="505" cy="478" r="112" fill="url(#planet)"/>
+  <g clip-path="url(#disc)" filter="url(#haze)" opacity=".5">
+    <path d="M380 425 Q500 395 630 440 L630 456 Q500 412 380 444Z" fill="#ffe6c4"/>
+    <path d="M380 470 Q500 446 630 492 L630 500 Q500 462 380 486Z" fill="#5a2417"/>
+    <path d="M380 510 Q500 492 630 538 L630 556 Q500 512 380 530Z" fill="#ffc48c"/>
+  </g>
+  <g transform="rotate(-14 505 478)">
+    <path d="M315 478 A190 58 0 0 0 695 478" fill="none" stroke="url(#path)" stroke-width="7" opacity=".35" filter="url(#soft)"/>
+    <path d="M315 478 A190 58 0 0 0 695 478" fill="none" stroke="url(#path)" stroke-width="2.2"/>
+  </g>
+
+  <!-- a ship on its way across the picture -->
+  <g transform="translate(428 566) rotate(-24)">
+    <path d="M-128 -3 L-20 -6 L-20 6 L-128 3Z" fill="url(#trail)" filter="url(#haze)"/>
+    <ellipse cx="-21" cy="0" rx="8" ry="5" fill="#c8f6ff" filter="url(#haze)"/>
+    <path d="M44 0 L22 -6 L4 -7 L-4 -16 L-15 -16 L-12 -7 L-22 -5 L-22 5 L-12 7 L-15 16 L-4 16 L4 7 L22 6Z" fill="#e9e2da"/>
+    <path d="M44 0 L22 6 L4 7 L-4 16 L-15 16 L-12 7 L-22 5 L-22 0Z" fill="#8d8178"/>
+    <path d="M26 -2.5 L14 -3.5 L14 0 L28 0Z" fill="#8fe8ff"/>
+  </g>
+
+  <!-- the viewfinder -->
+  <g fill="none" stroke="#fff" stroke-opacity=".88" stroke-width="2.6">
+    <path d="M338 352 V326 H364"/><path d="M660 326 H686 V352"/><path d="M686 624 V650 H660"/><path d="M364 650 H338 V624"/>
+  </g>
+  <g stroke="#fff" stroke-opacity=".13" stroke-width="1">
+    <path d="M454 338V638M570 338V638M350 434H674M350 542H674"/>
+  </g>
+  <circle cx="362" cy="346" r="5.5" fill="#ff4b3e"/>
+  <text x="374" y="351.5" font-family="Segoe UI" font-weight="700" font-size="15" letter-spacing="2" fill="#fff">REC</text>
+</svg>
+
+<div class="title">
+  <div class="kicker">DISTANT WORLDS 2 MOD</div>
+  <h1>CINEMATIC<br>CAM</h1>
+  <div class="sub"><b>Sit back and watch</b> your empire</div>
+</div>
+
+<div class="keys">
+  <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>C</kbd></span><span>film it</span>
+  <span><kbd>←</kbd><kbd>→</kbd></span><span>next place</span>
+  <span><kbd>↑</kbd></span><span>other angle</span>
+  <span><kbd>↓</kbd></span><span>automatic</span>
+</div>
+
+<script>
+  // The same starfield in every render (a seeded generator).
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const box = document.getElementById('stars');
+  for (let i = 0; i < 150; i++) {
+    const s = document.createElement('i');
+    const size = rnd() < .12 ? 3 : rnd() < .5 ? 2 : 1.4;
+    const x = rnd() * 720, y = rnd() * 720;
+    // None over the texts: a star there reads as a dot.
+    if ((x < 540 && y > 40 && y < 300) || (x < 300 && y > 510 && y < 680) || (x > 345 && x < 415 && y > 330 && y < 362)) continue;
+    s.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${size}px;height:${size}px;opacity:${(.25 + rnd() * .7).toFixed(2)}`;
+    box.appendChild(s);
+  }
+</script>
+</body>
+</html>
