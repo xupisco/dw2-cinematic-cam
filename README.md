@@ -4,6 +4,8 @@ A code mod for Distant Worlds 2 that films your game: it follows ships, orbits p
 by itself, going first to where the battles are. Requires the
 [DW2 Mod Launcher](https://github.com/lucky-wolf/DW2-Mod-Launcher/releases). Tested with Distant Worlds 2 version 1.3.8.8.
 
+Get it on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861406637).
+
 | Key | |
 |---|---|
 | Ctrl+Alt+C | Starts the camera on what is selected, or on a place it picks; again, or Esc: back to where you were |

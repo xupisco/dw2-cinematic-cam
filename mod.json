@@ -5,8 +5,9 @@
   "dependencies": [],
   "displayName": "Cinematic Cam",
   "descriptionFile": "description.bbcode",
-  "shortDescription": "A camera that films your game: slow orbits, still shots and ships flying past. It can go to battles and busy places by itself. Ctrl+Alt+C starts it.",
+  "shortDescription": "A camera that films your game: slow orbits, still shots and ships flying past. It can go to battles and busy places by itself. Ctrl\u002BAlt\u002BC starts it.",
   "previewImage": "preview.jpg",
   "version": "0.1.0",
-  "bundles": []
+  "bundles": [],
+  "workshopId": 3861406637
 }

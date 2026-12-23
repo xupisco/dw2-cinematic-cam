@@ -34,8 +34,8 @@ Câmera que filma a partida: segue naves, faz órbita e troca de cena sozinha. I
 - [x] Ritmo novo rodou 20 minutos no jogo, 227 cenas, sem erro (2026-12-22 22:19).
 - [ ] Fotografia na passagem: escolher o lado da nave pelo fundo e pela luz.
 - [ ] Ver no jogo: passagem (distância depende da velocidade real das naves), batalha, troca automática por um tempo longo.
-- [ ] Capturas para a galeria, com a interface escondida.
-- [ ] Versão 0.1.0 e publicação pelo launcher; trazer `workshopId` e manifestos de volta.
+- [x] **0.1.0 publicada** (2026-12-22, assinada, só na Steam, Workshop 3861406637, junto com o UI Themes 0.14.0 e o pt-BR 0.7.0);
+  `workshopId` trazido do `mod.json` instalado, os outros manifestos iguais.
 
 ## O que se sabe
 
