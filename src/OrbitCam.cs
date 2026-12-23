@@ -3,6 +3,7 @@ using DistantWorlds.Types;
 using DistantWorlds2;
 using HarmonyLib;
 using Stride.Core.Mathematics;
+using Stride.Input;
 
 namespace DW2CinematicCam;
 
@@ -27,16 +28,21 @@ internal static class OrbitCam
         public ShotKind Kind;
         public Vector3 Heading, Ahead, Aside; // of a pass
         public int FromX, FromY;
-        public float WarpTime, Side;
+        public float WarpTime;
+        public Vector2 Aim; // where the object is in the picture of a still
+        public string Seen;
         public bool Over, InBattle;
         public Style Style;
-        public float Radius, StartYaw, Time, PlaceTime, Closeness = 1f, OverviewHeight;
+        public Vector3? Before; // from the object to the camera, in the shot before
+        public float Worth = 1f;
+        public float Radius, StartYaw, Time, PlaceTime, Closeness = 1f, WantedCloseness = 1f, OverviewHeight;
         // Where the camera was.
         public SceneRenderType Scene;
         public int X, Y;
         public float Height;
         public Vector3 Forward, Up;
         public bool WasLocked;
+        public object Selected;
         // Measures, for the log.
         public Vector3 Center, LastGap;
         public int Frames, Gaps;
@@ -66,9 +72,16 @@ internal static class OrbitCam
     {
         h.Patch(AccessTools.Method(typeof(CameraInfo), nameof(CameraInfo.SetView),
                 new[] { typeof(StellarObject), typeof(int), typeof(int), typeof(float) }),
+            prefix: new HarmonyMethod(typeof(OrbitCam), nameof(SetViewPrefix)),
             postfix: new HarmonyMethod(typeof(OrbitCam), nameof(SetViewPostfix)) { priority = Priority.Last });
+        h.Patch(AccessTools.PropertyGetter(typeof(ScaledRenderer), nameof(ScaledRenderer.LockedOnItem)),
+            postfix: new HarmonyMethod(typeof(OrbitCam), nameof(LockedPostfix)));
+        h.Patch(AccessTools.Method(typeof(ScaledRenderer), nameof(ScaledRenderer.SetSelectedObject), new[] { typeof(StellarObject), typeof(bool) }),
+            postfix: new HarmonyMethod(typeof(OrbitCam), nameof(SelectPostfix)));
         h.Patch(AccessTools.Method(typeof(InputSystem), nameof(InputSystem.HandleKeyPress)),
             prefix: new HarmonyMethod(typeof(OrbitCam), nameof(KeyPrefix)) { priority = Priority.First });
+        h.Patch(AccessTools.Method(typeof(InputSystem), "HandleSpecialKeys"),
+            prefix: new HarmonyMethod(typeof(OrbitCam), nameof(EscPrefix)) { priority = Priority.First });
         h.Patch(AccessTools.Method(typeof(ScaledRenderer), nameof(ScaledRenderer.DoScrollWheel)),
             prefix: new HarmonyMethod(typeof(OrbitCam), nameof(WheelPrefix)));
         h.Patch(AccessTools.Method(typeof(ScaledRenderer), nameof(ScaledRenderer.DoMouseHeldDown)),
@@ -98,9 +111,8 @@ internal static class OrbitCam
             r.SetBriefMessage("Cinematic Cam: leave the ship's own camera first", 2.5f);
             return;
         }
-        var item = DWRendererBase.SelectionPanel?.ItemAsStellarObject;
-        bool chosen = item is { IsDestroyed: false };
-        if (!chosen)
+        var item = DWRendererBase.SelectionPanel?.ItemAsStellarObject ?? DWRendererBase.SelectionPanel?.ItemAsFleet?.LeadShip;
+        if (item is not { IsDestroyed: false })
         {
             item = Places.Of(r.PlayerEmpire, Galaxy(r)).FirstOrDefault().Item;
         }
@@ -113,27 +125,29 @@ internal static class OrbitCam
         var s = new Shot
         {
             Renderer = r, Galaxy = Galaxy(r), Scene = scene, X = x, Y = y, Height = HeightOf(r), Forward = forward, Up = up,
-            WasLocked = ReferenceEquals(r.LockedOnItem, item),
+            WasLocked = r.LockedOnItem != null, Selected = DWRendererBase.SelectionPanel?.Item,
         };
         dragFrom = null;
         director = null;
         shot = s;
-        Aim(s, item, ShotKind.Orbit, select: !chosen);
+        r.SetSelectedObject((StellarObject)null); // its circles and ranges would be in the picture
+        Aim(s, item, Shots.Around);
+        if (Options.StartAutomatic)
+        {
+            Automatic(s);
+        }
     }
 
     /// <summary>A cut to an object, and the shot of it from the start.</summary>
-    private static void Aim(Shot s, StellarObject item, ShotKind kind, bool select)
+    private static void Aim(Shot s, StellarObject item, ShotKind kind)
     {
         var r = s.Renderer;
         s.Item = item;
         s.Radius = Math.Max(1f, item.CollisionSphereRadius);
         s.InBattle = item is Ship { InBattle: true };
         s.PlaceTime = 0f;
+        s.Before = null;
         r.CurrentCamera.SetDirection(s.Forward, s.Up); // the zoom keeps the direction
-        if (select)
-        {
-            r.SetSelectedObject(item); // the lock only holds on the selected object
-        }
         r.ZoomToItem(item, null, 0f, 0f);
         s.OverviewHeight = HeightOf(r);
         r.SetLockViewOnSelected(item);
@@ -144,7 +158,7 @@ internal static class OrbitCam
         clock.Restart();
         var node = r.CurrentGraphicsNodes?.GetNodeForItem(item);
         Log.Info($"{s.Kind} of {item.GetType().Name} \"{NameOf(item)}\": radius {s.Radius:0}, display size {(item as Ship)?.Summary?.DisplaySize:0}, "
-            + $"node sphere {node?.BSphere.Radius:0}, near {r.CurrentCamera.Near:0.##}, far {r.CurrentCamera.Far:0}; came from {s.Scene} at height {s.Height:0}, overview {s.OverviewHeight:0}.");
+            + $"node sphere {node?.BSphere.Radius:0}, near {r.CurrentCamera.Near:0.##}, far {r.CurrentCamera.Far:0}; came from {s.Scene} at height {s.Height:0}, overview {s.OverviewHeight:0}. {s.Seen}; worth {s.Worth:0.0} shots");
     }
 
     /// <summary>A shot of the object on camera, from the start.</summary>
@@ -152,9 +166,19 @@ internal static class OrbitCam
     {
         var item = s.Item;
         s.Kind = kind;
-        s.Style = Style.Any(item, s.Style.Turn);
+        // Inside a base, the picture is of the base; for a ship under way there is nothing to fly past yet.
+        var around = item is Ship docked ? Places.BaseAround(docked, s.Galaxy) : null;
+        s.Radius = Math.Max(1f, around?.CollisionSphereRadius ?? item.CollisionSphereRadius);
+        if (around != null && kind == ShotKind.Pass)
+        {
+            s.Kind = kind = Shots.Around;
+        }
+        var solids = Places.SolidsAround(item, s.Galaxy);
+        float lastTurn = s.Style.Turn;
+        s.Style = Style.Any(item, lastTurn);
         s.Time = s.WarpTime = 0f;
         s.Over = false;
+        s.Closeness = s.WantedCloseness;
         s.LastGap = Vector3.Zero;
         s.Gaps = s.Frames = 0;
         s.Shake = s.WorstShake = s.WorstFrame = 0;
@@ -162,55 +186,88 @@ internal static class OrbitCam
         s.Heading.Y = 0f;
         s.Heading = s.Heading.LengthSquared() > 1e-6f ? Vector3.Normalize(s.Heading) : Vector3.UnitZ;
         bool other = Random.Shared.Next(2) == 0;
-        s.Side = other ? -1f : 1f;
-        s.StartYaw = MathF.Atan2(s.Heading.X, s.Heading.Z) + MathUtil.DegreesToRadians(s.Style.FromBow);
+        s.Aim = Vector2.Zero;
+        s.Seen = "";
+        var things = Things(s, solids);
+        s.Worth = Director.Worth(things.Things);
+        (float, Style) Start()
+        {
+            var style = Style.Any(item, lastTurn);
+            return (MathF.Atan2(s.Heading.X, s.Heading.Z) + MathUtil.DegreesToRadians(style.FromBow), style);
+        }
+        if (kind == ShotKind.Orbit)
+        {
+            if (Picture.Orbit(things, Start, (yaw, style) => OrbitIsClear(s, yaw, style, solids), Options.SceneLength) is { } orbit)
+            {
+                (s.StartYaw, s.Style, s.Seen) = (orbit.Yaw, orbit.Style, orbit.Seen);
+            }
+            else
+            {
+                s.Kind = kind = ShotKind.Still; // no room to turn, as beside a base
+            }
+        }
         if (kind == ShotKind.Pass)
         {
             (s.Ahead, s.Aside) = Shots.PassFrom(s.Heading, ((Ship)item).Speed, s.Radius, other, s.Style);
             (s.FromX, s.FromY) = (item.GalaxyX, item.GalaxyY);
-            if (!IsClear(s, s.Ahead + s.Aside))
+            if (!IsClear(solids, s.Ahead + s.Aside))
             {
-                s.Kind = ShotKind.Orbit; // the camera would be inside a planet
+                Frame(s, Shots.Around); // the camera would be inside a planet or a base
             }
         }
         else if (kind == ShotKind.Still)
         {
-            s.StartYaw = StillYaw(s);
+            var still = Picture.Still(things, () => Style.Any(item, lastTurn));
+            if (still is { } best)
+            {
+                (s.StartYaw, s.Style, s.Aim, s.Seen) = (best.Yaw, best.Style, best.Aim, best.Seen);
+            }
+            else
+            {
+                s.StartYaw = Random.Shared.NextSingle() * MathUtil.TwoPi;
+                for (int i = 0; i < 36 && Shots.Still(0f, s.StartYaw, s.Style) is var (way, far) && !IsClear(solids, way * (far * s.Radius * s.Closeness)); i++)
+                {
+                    s.StartYaw += MathUtil.DegreesToRadians(10f);
+                }
+            }
         }
     }
 
-    /// <summary>With most of the ships around behind the object, so that they are in the picture, and not inside a planet.</summary>
-    private static float StillYaw(Shot s)
+    /// <summary>What there is for the picture: the planets, the star's light, the ships.</summary>
+    private static Picture.Around Things(Shot s, List<(Vector3 Way, float Room)> solids)
     {
-        var item = s.Item;
-        var crowd = Vector3.Zero;
-        foreach (var ship in Places.Around(item, s.Galaxy))
+        var star = s.Item.GetSystem(s.Galaxy)?.Star;
+        Vector3? toSun = star != null && !ReferenceEquals(star, s.Item) && Places.Way(s.Item, star) is var way && way.LengthSquared() > 1f
+            ? Vector3.Normalize(way) : null;
+        var lens = s.Renderer.CurrentCamera.Projection;
+        float aspect = lens.M11 > 0f && lens.M22 > 0f ? lens.M22 / lens.M11 : 16f / 9f;
+        var ships = Places.Around(s.Item, s.Galaxy).Select(ship => Places.Way(s.Item, ship))
+            .Where(w => w.Length() / s.Radius is > 0.01f and < 60f).ToList();
+        return new Picture.Around(s.Radius, s.Heading, toSun, Places.GlobesAround(s.Item, s.Galaxy), solids, ships, aspect, s.Closeness)
         {
-            var way = new Vector3(item.GalaxyX - ship.GalaxyX, 0f, item.GalaxyY - ship.GalaxyY); // the picture's axes point the other way
-            float far = way.Length() / s.Radius;
-            if (far is > 0.01f and < 60f)
-            {
-                crowd += way / (far * s.Radius) / (1f + far * 0.1f);
-            }
-        }
-        float yaw = crowd.Length() > 0.5f
-            ? MathF.Atan2(-crowd.X, -crowd.Z) + MathUtil.DegreesToRadians(15f) * s.Side
-            : Random.Shared.NextSingle() * MathUtil.TwoPi;
-        for (int i = 0; i < 9; i++)
-        {
-            var (toCamera, distance) = Shots.Still(0f, yaw, s.Style);
-            if (IsClear(s, toCamera * (distance * s.Radius * s.Closeness)))
-            {
-                break;
-            }
-            yaw += MathUtil.DegreesToRadians(40f);
-        }
-        return yaw;
+            Star = toSun != null ? (Places.Way(s.Item, star), Math.Max(1f, star.CollisionSphereRadius)) : null,
+            IsGlobe = s.Item is Orb,
+            Cities = Places.HasCities(s.Item, s.Galaxy),
+            Before = s.Before,
+        };
     }
 
-    /// <summary>Whether a point, given from the object, is out of the planets and moons there.</summary>
-    private static bool IsClear(Shot s, Vector3 point) => Places.OrbsAround(s.Item, s.Galaxy).All(orb =>
-        (point - new Vector3(s.Item.GalaxyX - orb.GalaxyX, 0f, s.Item.GalaxyY - orb.GalaxyY)).Length() > orb.CollisionSphereRadius * 1.3f);
+    /// <summary>Whether a point, given from the object, is out of the planets, moons and bases there.</summary>
+    internal static bool IsClear(List<(Vector3 Way, float Room)> solids, Vector3 point) => solids.All(o => (point - o.Way).Length() > o.Room);
+
+    /// <summary>The first 40 seconds of an orbit, about a scene and a half.</summary>
+    private static bool OrbitIsClear(Shot s, float startYaw, Style style, List<(Vector3 Way, float Room)> solids)
+    {
+        for (float t = 0f; solids.Count > 0 && t <= 40f; t += 2f)
+        {
+            var (toCamera, distance) = Shots.Orbit(t, startYaw, style);
+            if (!IsClear(solids, toCamera * (distance * s.Radius * s.Closeness)))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /// <summary>Up: another angle of the same object.</summary>
     public static void NextAngle()
@@ -224,8 +281,14 @@ internal static class OrbitCam
     private static void Cut(Shot s, ShotKind kind)
     {
         LogShot(s);
+        s.Before = s.Kind switch
+        {
+            ShotKind.Still => Shots.Still(s.Time, s.StartYaw, s.Style).ToCamera,
+            ShotKind.Orbit => Shots.Orbit(s.Time, s.StartYaw, s.Style).ToCamera,
+            _ => null,
+        };
         Frame(s, kind);
-        Log.Info($"{s.Kind} of the same one.");
+        Log.Info($"{s.Kind} of the same one. {s.Seen}");
     }
 
     /// <summary>Down: the scene changes by itself, or not.</summary>
@@ -235,12 +298,23 @@ internal static class OrbitCam
         {
             return;
         }
-        director = director == null ? new Director() : null;
-        director?.Saw(s.Item, s.InBattle, Now);
-        s.PlaceTime = 0f;
-        nextLook = 0f;
+        if (director == null)
+        {
+            Automatic(s);
+        }
+        else
+        {
+            director = null;
+        }
         s.Renderer.SetBriefMessage(director != null ? "Cinematic Cam: automatic" : "Cinematic Cam: manual", 2.5f);
         Log.Info(director != null ? "Automatic." : "Manual.");
+    }
+
+    private static void Automatic(Shot s)
+    {
+        director = new Director();
+        director.Saw(s.Item, s.InBattle, Now);
+        s.PlaceTime = nextLook = 0f; // a whole scene before the first change
     }
 
     /// <summary>Automatic: looks around once a second.</summary>
@@ -256,7 +330,7 @@ internal static class OrbitCam
         s.InBattle = !s.Item.IsDestroyed && battles.Any(b => b.Item.LocationId == s.Item.LocationId);
         director.Saw(s.Item, s.InBattle, now);
         var act = s.Item.IsDestroyed ? Director.Act.Cut
-            : Director.Decide(s.PlaceTime, s.Time, s.Kind, s.Over, s.InBattle, battles.Any(b => director.IsNew(b.Item, now)), others: true);
+            : Director.Decide(s.PlaceTime, Math.Min(s.Time, s.PlaceTime), s.Kind, s.Over, s.InBattle, Options.BattlesInterrupt && battles.Any(b => director.IsNew(b.Item, now)), others: true, s.Worth);
         if (act == Director.Act.Cut)
         {
             if (director.Next(Places.Of(s.Renderer.PlayerEmpire, s.Galaxy), s.Item, now) is { } place)
@@ -280,10 +354,13 @@ internal static class OrbitCam
     {
         LogShot(s);
         nextLook = 0f;
-        Aim(s, place.Item, Shots.Other(Shots.For(place.Item, place.Rank == Places.Battle), s.Kind), select: true);
+        Aim(s, place.Item, Shots.Any(Shots.For(place.Item, place.Rank == Places.Battle), s.Kind));
         s.InBattle |= place.Rank == Places.Battle;
         director?.Saw(place.Item, s.InBattle, Now);
-        s.Renderer.SetBriefMessage($"{number}{place.Why}: {NameOf(place.Item)}", 3f);
+        if (Options.ShowNames)
+        {
+            s.Renderer.SetBriefMessage($"{number}{place.Why}: {NameOf(place.Item)}", 3f);
+        }
     }
 
     /// <summary>Left and Right: the next place of interest, or the one before.</summary>
@@ -325,7 +402,7 @@ internal static class OrbitCam
             }
             else if (s.Over && !s.Item.IsDestroyed)
             {
-                Cut(s, ShotKind.Orbit); // the ship went by: go after it
+                Cut(s, Shots.Around); // the ship went by: go after it
             }
         }
         if (s.Item.IsDestroyed)
@@ -334,7 +411,34 @@ internal static class OrbitCam
         }
         else if (!ReferenceEquals(s.Renderer.LockedOnItem, s.Item))
         {
-            Stop("the game let the object go", goBack: false);
+            Stop("the game took the view elsewhere", goBack: false, moved: true);
+        }
+    }
+
+    /// <summary>The game follows what is selected; here nothing is.</summary>
+    private static void SetViewPrefix(CameraInfo __instance, ref StellarObject lookatItem)
+    {
+        if (shot is { } s && ReferenceEquals(__instance, s.Renderer.CurrentCamera) && ReferenceEquals(s.Renderer.LockedOnItem, s.Item))
+        {
+            lookatItem = s.Item;
+        }
+    }
+
+    /// <summary>The object on camera counts as locked without being selected.</summary>
+    private static void LockedPostfix(ScaledRenderer __instance, ref StellarObject __result)
+    {
+        if (shot is { } s && ReferenceEquals(__instance, s.Renderer) && ReferenceEquals(s.Galaxy.LockViewSelectedObject, s.Item))
+        {
+            __result = s.Item;
+        }
+    }
+
+    /// <summary>Selecting something, or nothing, releases the lock: the camera keeps it. Going to a place releases it by another way.</summary>
+    private static void SelectPostfix(ScaledRenderer __instance)
+    {
+        if (shot is { Item: not null } s && ReferenceEquals(__instance, s.Renderer) && ReferenceEquals(Galaxy(__instance), s.Galaxy) && __instance.InMainView)
+        {
+            __instance.SetLockViewOnSelected(s.Item);
         }
     }
 
@@ -355,6 +459,7 @@ internal static class OrbitCam
             float step = (float)Math.Min(dt, 0.1); // a hitch (autosave) does not jump the camera
             s.Time += step;
             s.PlaceTime += step;
+            s.Closeness *= MathF.Pow(s.WantedCloseness / s.Closeness, 1f - MathF.Exp(-step * WheelGlide));
             Place(__instance, s, step, originX, originZ, coordinateDivisor);
         }
         catch (Exception e)
@@ -363,11 +468,20 @@ internal static class OrbitCam
         }
     }
 
-    /// <summary>The game just centered the object: the point it looks at on the plane is the object's place.</summary>
+    /// <summary>
+    /// Where the object is in the scene, as SetView works it out. Not from where the camera looks: that crosses the
+    /// galaxy's plane at a grazing angle when the camera is low, and loses precision.
+    /// </summary>
+    private static Vector3 PlaceOf(StellarObject item, int originX, int originZ, float divisor)
+    {
+        var raw = item.GetPositionRaw();
+        var at = Calculations.CalculateLocalCoordinatesFromGalaxy(originX, originZ, item.GalaxyX, item.GalaxyY);
+        return new Vector3(at.X + (raw.X - (int)raw.X), raw.Y, at.Z + (raw.Z - (int)raw.Z)) / divisor;
+    }
+
     private static void Place(CameraInfo camera, Shot s, float step, int originX, int originZ, float divisor)
     {
-        s.Center = LooksAt(camera);
-        s.Center.Y = s.Item.GetPositionRaw().Y / divisor;
+        s.Center = PlaceOf(s.Item, originX, originZ, divisor);
         var target = s.Center;
         Vector3 position;
         if (s.Kind == ShotKind.Pass)
@@ -389,7 +503,8 @@ internal static class OrbitCam
             position = s.Center + toCamera * (distance * s.Radius * s.Closeness / divisor);
             if (s.Kind == ShotKind.Still)
             {
-                target += Vector3.Normalize(Vector3.Cross(toCamera, Vector3.UnitY)) * (s.Side * Shots.StillAside * s.Radius * s.Closeness / divisor);
+                float aspect = camera.Projection.M11 > 0f ? camera.Projection.M22 / camera.Projection.M11 : 16f / 9f;
+                target += Picture.LooksAt(toCamera, distance * s.Radius * s.Closeness / divisor, s.Aim, aspect);
             }
         }
         var forward = Vector3.Normalize(target - position);
@@ -405,21 +520,24 @@ internal static class OrbitCam
         return forward.Y < -0.001f ? camera.ViewPosition - forward * (camera.ViewPosition.Y / forward.Y) : camera.ViewPosition;
     }
 
-    private static void Stop(string why, bool goBack)
+    /// <summary>
+    /// Going back takes the view and the selection from before. If not, the camera stays where it is, or where the game
+    /// just took it (moved), seen from the player's angle again.
+    /// </summary>
+    private static void Stop(string why, bool goBack, bool moved = false)
     {
         var s = shot;
         shot = null;
+        director = null;
         var r = s.Renderer;
-        if (goBack || !s.WasLocked)
-        {
-            if (ReferenceEquals(r.LockedOnItem, s.Item) && !s.WasLocked)
-            {
-                r.SetLockViewOnSelected(null);
-            }
-        }
         var camera = r.CurrentCamera;
+        if (!moved)
+        {
+            r.SetLockViewOnSelected(null);
+        }
         if (goBack)
         {
+            Reselect(s);
             camera.SetDirection(s.Forward, s.Up); // SetZoomView keeps the camera's direction
             r.SetZoomView(s.X, s.Y, camera, s.Scene, s.Height);
             r.TargetViewPosition = Vector3.Zero;
@@ -428,16 +546,40 @@ internal static class OrbitCam
         }
         else
         {
-            // Stays where it is, seen from the player's angle again.
-            var center = s.Center;
+            var center = moved ? LooksAt(camera) : s.Center;
             center.Y = 0f;
-            float height = r.SceneRenderType == SceneRenderType.Location ? s.OverviewHeight : HeightOf(r);
+            float height = moved || r.SceneRenderType != SceneRenderType.Location ? HeightOf(r) : s.OverviewHeight;
             height /= r.CurrentGraphicsNodes.CoordinateDivisor;
             camera.SetDirection(s.Forward, s.Up);
             camera.SetPosition(center + s.Forward * (height / Math.Min(s.Forward.Y, -0.01f)));
         }
         LogShot(s);
         Log.Info($"Stopped by {why}.");
+    }
+
+    /// <summary>What was selected before, unless the player selected something else meanwhile.</summary>
+    private static void Reselect(Shot s)
+    {
+        if (DWRendererBase.SelectionPanel?.Item != null)
+        {
+            return;
+        }
+        if (s.Selected is StellarObject { IsDestroyed: false } item)
+        {
+            s.Renderer.SetSelectedObject(item);
+            if (s.WasLocked)
+            {
+                s.Renderer.SetLockViewOnSelected(item);
+            }
+        }
+        else if (s.Selected is Fleet { LeadShip: { } lead } fleet)
+        {
+            s.Renderer.SetSelectedObject(fleet);
+            if (s.WasLocked)
+            {
+                s.Renderer.SetLockViewOnSelected(lead);
+            }
+        }
     }
 
     private static void LogShot(Shot s) =>
@@ -494,14 +636,28 @@ internal static class OrbitCam
         return true;
     }
 
-    /// <summary>The wheel moves the camera closer or farther along the shot.</summary>
+    /// <summary>Esc ends the camera, as the hotkey does, and the game's menu stays closed.</summary>
+    private static bool EscPrefix(InputManager inputManager, Keys key, ref bool __result)
+    {
+        if (shot == null || key != Keys.Escape || !inputManager.IsKeyPressed(key))
+        {
+            return true;
+        }
+        Guard(() => Stop("Esc", goBack: true));
+        __result = true;
+        return false;
+    }
+
+    private const float WheelGlide = 5f; // per second: most of the way in half a second
+
+    /// <summary>The wheel moves the camera closer or farther along the shot, gliding there.</summary>
     private static bool WheelPrefix(float mouseWheelDelta)
     {
         if (shot is not { } s)
         {
             return true;
         }
-        s.Closeness = MathUtil.Clamp(s.Closeness * MathF.Pow(0.88f, mouseWheelDelta / 240f), 0.45f, 5f);
+        s.WantedCloseness = MathUtil.Clamp(s.WantedCloseness * MathF.Pow(0.88f, mouseWheelDelta / 240f), 0.45f, 5f);
         return false;
     }
 

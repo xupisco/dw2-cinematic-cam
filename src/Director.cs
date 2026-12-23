@@ -12,20 +12,25 @@ internal sealed class Director
     private readonly HashSet<StellarObject> shown = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<int, double> battles = new(); // location -> when it was last on camera
 
-    private static float Length(ShotKind kind) => kind switch { ShotKind.Pass => 40f, ShotKind.Still => 22f, _ => 25f };
+    private static float Length(ShotKind kind) => Options.SceneLength * (kind == ShotKind.Orbit ? 1f : 0.88f);
+
+    /// <summary>How long a place is worth, in shots, from how much there is to see: less than one where there is hardly
+    /// anything, up to four angles (a minute and a half) where there is a crowd.</summary>
+    internal static float Worth(int things) => things switch { < 2 => 0.6f, < 7 => 1f, < 15 => 2f, < 30 => 3f, _ => 4f };
 
     /// <summary>What to do now, from how long the place and the angle have been on camera.</summary>
-    internal static Act Decide(float onPlace, float onAngle, ShotKind kind, bool shotOver, bool battleHere, bool newBattle, bool others)
+    internal static Act Decide(float onPlace, float onAngle, ShotKind kind, bool shotOver, bool battleHere, bool newBattle, bool others, float worth = 1f)
     {
         if (newBattle && !battleHere && onPlace >= Shortest)
         {
             return Act.Cut;
         }
-        if (!shotOver && onAngle < Length(kind))
+        if (!shotOver && onAngle < Length(kind) * (battleHere ? 1f : Math.Min(1f, worth)))
         {
             return Act.Stay;
         }
-        return others && !(battleHere && onPlace < LongestBattle) ? Act.Cut : Act.Angle;
+        bool seen = battleHere ? onPlace >= LongestBattle : worth <= 1f || onPlace >= (worth - 0.5f) * Options.SceneLength;
+        return others && seen ? Act.Cut : Act.Angle;
     }
 
     /// <summary>The place on camera, however it got there.</summary>

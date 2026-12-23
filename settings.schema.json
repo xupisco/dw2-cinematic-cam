@@ -1,0 +1,22 @@
+{
+  "Scenes": [
+    {"key": "StartAutomatic", "type": "bool", "label": "Start in automatic", "description": "The camera changes scenes by itself as soon as it starts. In game, the Down arrow turns this on or off.", "default": true},
+    {"key": "SceneLength", "type": "int", "label": "Scene length", "description": "Seconds each shot lasts in automatic, about. Busy places get up to four in a row, empty ones a shorter one.", "min": 10, "max": 120, "default": 25},
+    {"key": "BattlesInterrupt", "type": "bool", "label": "Battles interrupt", "description": "A new battle cuts the scene on camera. Off: it waits for the scene to end.", "default": true},
+    {"key": "ShowNames", "type": "bool", "label": "Show names", "description": "The name of the place on screen for a moment, at each change.", "default": true}
+  ],
+  "Camera": [
+    {"key": "Movement", "type": "enum", "label": "Movement speed", "description": "How fast the camera moves in orbits and still shots.", "options": ["Calm", "Normal", "Fast"], "default": "Normal"},
+    {"key": "Orbit", "type": "bool", "label": "Orbit", "description": "Slow turns around the object.", "default": true},
+    {"key": "Still", "type": "bool", "label": "Still camera", "description": "A camera on a tripod that barely drifts.", "default": true},
+    {"key": "FlyBy", "type": "bool", "label": "Fly-by", "description": "Waits ahead of a moving ship and watches it go past.", "default": true}
+  ],
+  "Places": [
+    {"key": "Battles", "type": "bool", "label": "Battles and invasions", "description": "Your ships in battle and your colonies under invasion.", "default": true},
+    {"key": "Messages", "type": "bool", "label": "Latest messages", "description": "What your latest messages are about.", "default": true},
+    {"key": "Fleets", "type": "bool", "label": "Fleets", "description": "The lead ship of each of your fleets.", "default": true},
+    {"key": "WorkingShips", "type": "bool", "label": "Working ships", "description": "Exploration and construction ships on a mission.", "default": true},
+    {"key": "Colonies", "type": "bool", "label": "Colonies", "description": "Your capital and your main colonies.", "default": true},
+    {"key": "Spaceports", "type": "bool", "label": "Spaceports", "description": "Your spaceports, the busiest first.", "default": true}
+  ]
+}

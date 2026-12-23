@@ -1,9 +1,18 @@
 Cinematic Cam - changelog
 
-Unreleased
+0.1.0 (2026-12-22)
 - First version. Ctrl+Alt+C films the selected ship, base or planet: a slow
   orbit, a still camera or a ship flying past, with a different movement
   each time.
 - Left and Right go through the places of interest, Up changes the angle,
   the mouse wheel the distance.
-- Down makes the scenes change by themselves; a new battle comes first.
+- Esc or Ctrl+Alt+C again: back to where you were.
+- The scenes change by themselves, new battles first. Down turns this off
+  and on. Busy places stay on longer, from several angles; empty ones less.
+- What is on camera is not selected: no circles or ranges in the picture.
+- Settings: scene length, movement speed, kinds of shot, places, battles
+  interrupting, names on screen, starting in automatic.
+- Pictures are composed: a planet or moon behind the object, the light of the
+  star from the side or from behind, the star itself in the picture and at
+  times at the edge of a planet, the traffic around, the object off
+  center.

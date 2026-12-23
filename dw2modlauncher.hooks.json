@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "claims": [
+    {
+      "target": "DistantWorlds2.EffectHelper:ObtainEffectEngineExhaust(Stride.Engine.Game)",
+      "partner": "Refreshed Visual Effects",
+      "self": {
+        "hash": "9cf52d7fb4d8",
+        "facts": [
+          "prefix | skips-original | prio 800 | before [] | after [] | (ref Stride.Rendering.EffectInstance __result) -> System.Boolean"
+        ]
+      },
+      "other": {
+        "hash": "ef35e2c4cb96",
+        "facts": [
+          "prefix | observes | prio 400 | before [] | after [] | (Stride.Engine.Game game) -> System.Void"
+        ]
+      },
+      "reviewed": "2026-12-22"
+    },
+    {
+      "target": "DistantWorlds2.InputSystem:HandleSpecialKeys(Stride.Input.InputManager,Stride.Input.Keys,System.Single)",
+      "partner": "Settings Keeper",
+      "self": {
+        "hash": "8462ced61188",
+        "facts": [
+          "prefix | skips-original | prio 800 | before [] | after [] | (Stride.Input.InputManager inputManager, Stride.Input.Keys key, ref System.Boolean __result) -> System.Boolean"
+        ]
+      },
+      "other": {
+        "hash": "2dde37b37d04",
+        "facts": [
+          "finalizer | observes | prio 400 | before [] | after [] | () -> System.Void",
+          "prefix | observes | prio 400 | before [] | after [] | (System.Object __instance, Stride.Input.InputManager inputManager, Stride.Input.Keys key) -> System.Void",
+          "prefix | skips-original | prio 400 | before [] | after [] | (Stride.Input.InputManager inputManager, Stride.Input.Keys key, ref System.Boolean __result) -> System.Boolean",
+          "prefix | skips-original | prio 400 | before [] | after [] | (System.Object __instance, Stride.Input.InputManager inputManager, Stride.Input.Keys key, ref System.Boolean __result) -> System.Boolean",
+          "prefix | skips-original | prio 800 | before [] | after [] | (Stride.Input.InputManager inputManager, Stride.Input.Keys key, ref System.Boolean __result) -> System.Boolean"
+        ]
+      },
+      "reviewed": "2026-12-22"
+    }
+  ]
+}
